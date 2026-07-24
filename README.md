@@ -1,16 +1,6 @@
----
-title: MedTermCheck
-colorFrom: blue
-colorTo: green
-sdk: gradio
-sdk_version: 6.9.0
-app_file: app.py
-pinned: false
----
-
 # MedTermCheck
 
-Verifies medical entities extracted by LLMs against clinical ontologies (SNOMED-CT and ICD-10). Checks whether extracted codes exist, whether descriptions match, and assigns a confidence score based on four independent verification signals.
+Audits LLM-generated medical entities against clinical ontologies (SNOMED-CT and ICD-10) to distinguish grounded from hallucinated concepts. Checks whether extracted codes exist, whether descriptions match, and assigns a confidence score based on four independent verification signals.
 
 ## The Problem
 
@@ -51,7 +41,7 @@ Verification Report
 
 ## Confidence Scoring
 
-Each entity receives a score between 0.0 and 1.0 based on four weighted signals:
+Each entity receives a score between 0.0 and 1.0 based on four verification signals plus a convergence bonus:
 
 | Signal | Weight | Why |
 |--------|--------|-----|
@@ -123,9 +113,10 @@ medtermcheck/
 
 This is a research demo, not a clinical decision tool. The evaluation set is small (20 annotated cases). Results depend on Claude API availability and SNOMED-CT API uptime. Norwegian text support is functional but less tested than English. The confidence score reflects verification evidence, not diagnostic correctness.
 SNOMED-CT live API integration is currently using a small embedded fallback dictionary; full Snowstorm integration to be restored in a follow-up update.
+
 ## Background
 
-Built by Samuel Okoe-Mensah. The ontology verification approach extends work from my MPhil thesis at the University of Bergen on ontology-enriched machine learning for medical text classification. That work showed structured knowledge from SNOMED-CT changed which features the classifier relied on, even when it did not improve overall accuracy.
+Built by Samuel Okoe-Mensah. The ontology verification approach extends work from my Master's thesis (Linguistics, Computational Track) at the University of Bergen on ontology-enriched machine learning for medical text classification. That work used the Neurological Examination Ontology (NEO, a SNOMED-CT-derived subset) and showed structured knowledge changed which features the classifier relied on, even when it did not improve overall accuracy.
 
 - [Live Demo](https://huggingface.co/spaces/TWhip/medtermcheck)
 - [LinkedIn](https://www.linkedin.com/in/sammens/)
