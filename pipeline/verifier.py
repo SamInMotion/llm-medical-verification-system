@@ -6,7 +6,7 @@ Coordinates extraction, ontology verification, and confidence scoring.
 from ontology.icd_lookup import ICDLookup
 from ontology.snomed_client import SNOMEDClient
 from pipeline.extractor import extract_entities
-from pipeline.confidence import score_entity
+from pipeline.confidence import is_not_verifiable, score_entity, score_not_verifiable
 
 # Singleton instances so we only load data once
 _icd = None
@@ -67,6 +67,29 @@ def verify_text(text, api_key=None):
     verified = []
     for entity in entities:
         icd_code = entity.get("icd10_code", "")
+
+        if is_not_verifiable(entity):
+            verified.append({
+                "text_mention": entity.get("text_mention", ""),
+                "entity_type": entity.get("entity_type", ""),
+                "icd10": {
+                    "code": icd_code,
+                    "llm_description": entity.get("icd10_description", ""),
+                    "verified_description": "",
+                    "match_type": "none",
+                    "found": False,
+                },
+                "snomed": {
+                    "concept_id": entity.get("snomed_concept_id", ""),
+                    "llm_term": entity.get("snomed_preferred_term", ""),
+                    "verified_term": "",
+                    "found": False,
+                    "source": "",
+                },
+                "confidence": score_not_verifiable(entity, text),
+            })
+            continue
+
         entity_term = entity.get("snomed_preferred_term", "") or entity.get("text_mention", "")
 
         icd_result = icd.lookup(icd_code) if icd_code else {"found": False}
@@ -95,14 +118,14 @@ def verify_text(text, api_key=None):
         })
 
     statuses = [v["confidence"]["status"] for v in verified]
+    scored = [v["confidence"]["score"] for v in verified if v["confidence"]["score"] is not None]
     summary = {
         "total": len(verified),
         "grounded": statuses.count("Grounded"),
         "partial": statuses.count("Partial"),
         "ungrounded": statuses.count("Ungrounded"),
-        "avg_score": round(
-            sum(v["confidence"]["score"] for v in verified) / len(verified), 2
-        ) if verified else 0,
+        "not_verifiable": statuses.count("Not verifiable"),
+        "avg_score": round(sum(scored) / len(scored), 2) if scored else 0,
     }
 
     metadata = {

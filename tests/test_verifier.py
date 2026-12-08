@@ -57,9 +57,57 @@ def test_summary_counts_and_average(monkeypatch, network_down):
                "language_detected": "en"}
     extract_returning(monkeypatch, payload)
     summary = verifier.verify_text("Patient has diabetes.")["summary"]
-    assert summary == {"total": 2, "grounded": 1, "partial": 0, "ungrounded": 1, "avg_score": 0.55}
+    assert summary == {"total": 2, "grounded": 1, "partial": 0, "ungrounded": 1, "not_verifiable": 0, "avg_score": 0.55}
 
 
 def test_non_string_icd_code_does_not_raise(monkeypatch, network_down):
     extract_returning(monkeypatch, {"entities": [entity(icd10_code=123)], "language_detected": "en"})
     verifier.verify_text("x")
+
+
+class _StubICD:
+    def lookup(self, code):
+        return {"found": False, "code": code}
+
+    def code_count(self):
+        return 0
+
+    def is_fallback(self):
+        return False
+
+
+class _StubSNOMED:
+    def verify_term(self, term):
+        return {"found": False}
+
+    def is_api_available(self):
+        return False
+
+
+def _verify_with(monkeypatch, entities, text="Patient had a CT scan."):
+    import pipeline.verifier as _v
+    monkeypatch.setattr(_v, "_icd", _StubICD())
+    monkeypatch.setattr(_v, "_snomed", _StubSNOMED())
+    monkeypatch.setattr(_v, "extract_entities", lambda t, api_key=None: {"entities": entities, "language_detected": "en"})
+    return _v.verify_text(text)
+
+
+def test_procedure_without_code_is_not_verifiable(monkeypatch):
+    out = _verify_with(monkeypatch, [{"text_mention": "CT scan", "entity_type": "procedure", "confidence": "high"}])
+    conf = out["verified_entities"][0]["confidence"]
+    assert conf["status"] == "Not verifiable" and conf["score"] is None
+    assert out["summary"]["not_verifiable"] == 1 and out["summary"]["ungrounded"] == 0
+    assert out["summary"]["avg_score"] == 0
+
+
+def test_procedure_with_a_code_is_still_verified(monkeypatch):
+    out = _verify_with(monkeypatch, [{"text_mention": "CT scan", "entity_type": "procedure",
+                                      "icd10_code": "Z99.9", "confidence": "high"}])
+    assert out["verified_entities"][0]["confidence"]["status"] == "Ungrounded"
+
+
+def test_condition_without_code_stays_ungrounded(monkeypatch):
+    out = _verify_with(monkeypatch, [{"text_mention": "floxitremia", "entity_type": "condition",
+                                      "confidence": "low"}], text="floxitremia noted")
+    assert out["verified_entities"][0]["confidence"]["status"] == "Ungrounded"
+    assert out["summary"]["ungrounded"] == 1

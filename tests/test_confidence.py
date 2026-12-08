@@ -69,3 +69,21 @@ def test_category_code_cannot_be_grounded():
     out = _score_entity(entity, icd, snomed, "sepsis")
     assert out["status"] == "Partial"
     assert out["evidence"]["icd10"] == "category code (6 more specific codes)"
+
+
+from pipeline.confidence import is_not_verifiable as _is_nv, score_not_verifiable as _score_nv
+
+
+def test_only_codeless_non_diagnostic_entities_are_not_verifiable():
+    assert _is_nv({"entity_type": "medication"}) is True
+    assert _is_nv({"entity_type": "medication", "icd10_code": "J01"}) is False
+    assert _is_nv({"entity_type": "condition"}) is False
+    assert _is_nv({}) is False
+
+
+def test_not_verifiable_reports_source_grounding_without_a_score():
+    out = _score_nv({"text_mention": "metformin", "entity_type": "medication", "confidence": "high"},
+                    "Patient takes metformin daily.")
+    assert out["score"] is None and out["status"] == "Not verifiable"
+    assert out["signal_breakdown"]["source"] == 0.2 and out["signal_breakdown"]["llm"] == 0.1
+    assert out["evidence"]["icd10"] == "not applicable"

@@ -31,6 +31,11 @@ CONFIDENCE_MAP = {"high": 1.0, "medium": 0.6, "low": 0.3}
 # Threshold for fuzzy matching entity mentions against source text
 FUZZY_THRESHOLD = 70
 
+# Entity types no configured ontology covers: ICD-10-CM codes diagnoses and the
+# SNOMED fallback table holds diseases only. If the model proposes a code for one
+# of these it is still verified; with no code there is nothing to check.
+NON_DIAGNOSTIC_TYPES = {"procedure", "medication", "anatomy", "other"}
+
 
 def score_entity(entity, icd_result, snomed_result, source_text):
     """
@@ -145,6 +150,44 @@ def _assign_status(icd_score, snomed_score, total):
     return "Ungrounded"
 
 
+def is_not_verifiable(entity):
+    """True for a non-diagnostic entity with no proposed code (no ontology applies)."""
+    return entity.get("entity_type") in NON_DIAGNOSTIC_TYPES and not entity.get("icd10_code")
+
+
+def score_not_verifiable(entity, source_text):
+    """
+    Describe an entity that no configured ontology can check.
+
+    The score is None because a number would imply a verification that did not
+    happen. Source grounding and the model's own confidence are still reported.
+    """
+    mention = entity.get("text_mention", "")
+    ratio = fuzz.partial_ratio(mention.lower(), source_text.lower()) if mention and source_text else 0
+    grounded = ratio >= FUZZY_THRESHOLD
+    llm_conf_raw = entity.get("confidence", "low")
+    evidence = {
+        "icd10": "not applicable",
+        "snomed": "not applicable",
+        "source_grounding": f"found in text (match: {ratio}%)" if grounded else f"weak match ({ratio}%)",
+        "llm_confidence": llm_conf_raw,
+        "status": "Not verifiable",
+        "note": f"no configured ontology covers entity type '{entity.get('entity_type')}'",
+    }
+    return {
+        "score": None,
+        "status": "Not verifiable",
+        "evidence": evidence,
+        "signal_breakdown": {
+            "icd10": 0.0,
+            "snomed": 0.0,
+            "source": round(WEIGHT_SOURCE * (1.0 if grounded else 0.0), 3),
+            "llm": round(WEIGHT_LLM * CONFIDENCE_MAP.get(llm_conf_raw, 0.3), 3),
+            "bonus": 0.0,
+        },
+    }
+
+
 def status_emoji(status):
     """Return a plain text indicator for each status level."""
     # Using text markers instead of emoji per code style guidelines
@@ -152,4 +195,6 @@ def status_emoji(status):
         return "[OK]"
     if status == "Partial":
         return "[??]"
+    if status == "Not verifiable":
+        return "[--]"
     return "[XX]"

@@ -61,7 +61,8 @@ def format_results(results):
         f"Grounded: {summary.get('grounded', 0)} | "
         f"Partial: {summary.get('partial', 0)} | "
         f"Ungrounded: {summary.get('ungrounded', 0)} | "
-        f"Average score: {summary.get('avg_score', 0)}"
+        f"Not verifiable: {summary.get('not_verifiable', 0)} | "
+        f"Average score (verifiable entities): {summary.get('avg_score', 0)}"
     )
 
     if meta.get("icd10_using_fallback"):
@@ -78,7 +79,7 @@ def format_results(results):
     for i, entity in enumerate(entities, 1):
         conf = entity.get("confidence", {})
         status = conf.get("status", "Unknown")
-        score = conf.get("score", 0)
+        score = conf.get("score")
         evidence = conf.get("evidence", {})
 
         # Status indicator
@@ -86,12 +87,21 @@ def format_results(results):
             indicator = "GROUNDED"
         elif status == "Partial":
             indicator = "PARTIAL"
+        elif status == "Not verifiable":
+            indicator = "NOT VERIFIABLE"
         else:
             indicator = "UNGROUNDED"
 
         lines.append(f"### Entity {i}: {entity.get('text_mention', '?')}")
-        lines.append(f"**Type:** {entity.get('entity_type', '?')} | **Status:** {indicator} | **Score:** {score}")
+        lines.append(f"**Type:** {entity.get('entity_type', '?')} | **Status:** {indicator} | **Score:** {'n/a' if score is None else score}")
         lines.append("")
+
+        if status == "Not verifiable":
+            lines.append(f"*{evidence.get('note', 'No configured ontology covers this entity.')}*")
+            lines.append(f"**Evidence:** Source={evidence.get('source_grounding', '?')}, "
+                          f"LLM confidence={evidence.get('llm_confidence', '?')}")
+            lines.extend(["", "---", ""])
+            continue
 
         # ICD-10 details
         icd = entity.get("icd10", {})

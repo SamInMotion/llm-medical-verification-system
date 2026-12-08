@@ -46,6 +46,7 @@ def evaluate_case(case, api_key):
         "entities_grounded": 0,
         "entities_partial": 0,
         "entities_ungrounded": 0,
+        "entities_not_verifiable": 0,
         "error": results.get("error") or (results.get("summary") or {}).get("error"),
     }
 
@@ -56,6 +57,8 @@ def evaluate_case(case, api_key):
             evaluation["entities_grounded"] += 1
         elif status == "Partial":
             evaluation["entities_partial"] += 1
+        elif status == "Not verifiable":
+            evaluation["entities_not_verifiable"] += 1
         else:
             evaluation["entities_ungrounded"] += 1
 
@@ -124,6 +127,7 @@ def print_summary(results):
     total_grounded = sum(r["entities_grounded"] for r in results)
     total_partial = sum(r["entities_partial"] for r in results)
     total_ungrounded = sum(r["entities_ungrounded"] for r in results)
+    total_not_verifiable = sum(r.get("entities_not_verifiable", 0) for r in results)
 
     # Hallucination trap performance
     trap_cases = [r for r in results if "hallucination_test" in r]
@@ -145,6 +149,7 @@ def print_summary(results):
         print(f"Grounded: {total_grounded}/{total_entities} ({total_grounded/total_entities*100:.0f}%)")
         print(f"Partial: {total_partial}/{total_entities} ({total_partial/total_entities*100:.0f}%)")
         print(f"Ungrounded: {total_ungrounded}/{total_entities} ({total_ungrounded/total_entities*100:.0f}%)")
+        print(f"Not verifiable: {total_not_verifiable}/{total_entities}")
 
     if trap_cases:
         print(f"Hallucination traps passed: {traps_passed}/{len(trap_cases)}")
