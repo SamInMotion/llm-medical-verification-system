@@ -107,3 +107,14 @@ def test_fallback_keeps_diabetes_types_apart():
     c = _FallbackClient()
     assert c._fallback_search("type 1 diabetes mellitus")[0]["conceptId"] == "46635009"
     assert c._fallback_search("type 2 diabetes mellitus")[0]["conceptId"] == "44054006"
+
+
+def test_fallback_ignores_snomed_semantic_tags():
+    c = _FallbackClient()
+    assert c._fallback_search("Sepsis (disorder)")[0]["conceptId"] == "91302008"
+    assert c._fallback_search("Alzheimer's disease (disorder)")[0]["conceptId"] == "26929004"
+
+
+def test_fallback_still_rejects_other_parentheticals():
+    c = _FallbackClient()
+    assert c._fallback_search("Sepsis (neonatal)") == []

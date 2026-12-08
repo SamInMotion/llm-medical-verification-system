@@ -38,9 +38,18 @@ FALLBACK_CONCEPTS = {
 }
 
 
+# SNOMED fully specified names end in a semantic tag, e.g. "Sepsis (disorder)".
+# The tag labels the concept's hierarchy; it does not qualify its meaning.
+_SEMANTIC_TAG = re.compile(
+    r"\s*\((disorder|finding|situation|procedure|body structure|morphologic abnormality"
+    r"|observable entity|substance|medicinal product|event|regime/therapy|qualifier value)\)\s*$"
+)
+
+
 def _normalise(term):
-    """Lower-case, drop possessives and punctuation, ignore word order."""
-    text = re.sub(r"'s\b", "", term.lower().replace("\u2019", "'"))
+    """Lower-case, drop semantic tags, possessives and punctuation, ignore word order."""
+    text = _SEMANTIC_TAG.sub("", term.lower().replace("\u2019", "'"))
+    text = re.sub(r"'s\b", "", text)
     return frozenset(re.findall(r"[a-z0-9]+", text))
 
 
