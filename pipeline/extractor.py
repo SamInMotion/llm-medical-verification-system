@@ -8,6 +8,9 @@ import json
 from anthropic import Anthropic
 
 
+DEFAULT_MODEL = "claude-sonnet-5-5"
+
+
 EXTRACTION_PROMPT = """You are a medical entity extraction system. Given a clinical text, extract:
 
 1. Medical entities (conditions, procedures, medications, anatomical terms)
@@ -53,8 +56,8 @@ def extract_entities(text, api_key=None):
     try:
         client = Anthropic(api_key=key)
         message = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=2000,
+            model=os.environ.get("MEDTERMCHECK_MODEL", DEFAULT_MODEL),
+            max_tokens=4096,
             messages=[
                 {
                     "role": "user",

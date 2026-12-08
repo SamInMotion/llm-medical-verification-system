@@ -56,6 +56,35 @@ def test_extraction_with_fake_client(monkeypatch):
     assert out["entities"][0]["icd10_code"] == "J45.909"
 
 
-@pytest.mark.xfail(strict=True, reason="F01: model retired 2026-06-15")
 def test_model_id_is_not_the_retired_snapshot():
     assert "claude-sonnet-4-20250514" not in inspect.getsource(ex)
+
+
+def _capture_model(monkeypatch):
+    seen = {}
+
+    class Messages:
+        def create(self, **kwargs):
+            seen.update(kwargs)
+            return types.SimpleNamespace(content=[types.SimpleNamespace(text=GOOD)])
+
+    class Client:
+        def __init__(self, api_key):
+            self.messages = Messages()
+
+    monkeypatch.setattr(ex, "Anthropic", Client)
+    return seen
+
+
+def test_model_is_read_from_environment(monkeypatch):
+    seen = _capture_model(monkeypatch)
+    monkeypatch.setenv("MEDTERMCHECK_MODEL", "example-model")
+    ex.extract_entities("Patient has asthma.", api_key="k")
+    assert seen["model"] == "example-model"
+
+
+def test_default_model_is_used_when_unset(monkeypatch):
+    seen = _capture_model(monkeypatch)
+    monkeypatch.delenv("MEDTERMCHECK_MODEL", raising=False)
+    ex.extract_entities("Patient has asthma.", api_key="k")
+    assert seen["model"] == ex.DEFAULT_MODEL
