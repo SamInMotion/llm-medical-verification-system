@@ -77,6 +77,33 @@ def test_server_error_is_labelled_fallback(monkeypatch):
     assert SNOMEDClient().verify_term("sepsis")["source"] == "fallback"
 
 
-@pytest.mark.xfail(strict=True, reason="F05: substring fallback confirms qualified terms")
 def test_qualified_term_is_not_confirmed_as_generic(network_down):
     assert SNOMEDClient().verify_term("pulmonary hypertension").get("conceptId") != "38341003"
+
+
+from ontology.snomed_client import SNOMEDClient as _FallbackClient
+
+
+def test_fallback_matches_the_tables_own_preferred_term():
+    c = _FallbackClient()
+    assert c._fallback_search("malignant tumor of lung")[0]["conceptId"] == "363358000"
+    assert c._fallback_search("chronic obstructive lung disease")[0]["conceptId"] == "13645005"
+
+
+def test_fallback_ignores_case_order_and_possessives():
+    c = _FallbackClient()
+    assert c._fallback_search("alzheimer's disease")[0]["conceptId"] == "26929004"
+    assert c._fallback_search("Alzheimer\u2019s Disease")[0]["conceptId"] == "26929004"
+    assert c._fallback_search("diabetes mellitus type 2")[0]["conceptId"] == "44054006"
+
+
+def test_fallback_does_not_confirm_qualified_terms_as_generic():
+    c = _FallbackClient()
+    assert c._fallback_search("post-covid-19 condition") == []
+    assert c._fallback_search("chronic kidney disease stage 5") == []
+
+
+def test_fallback_keeps_diabetes_types_apart():
+    c = _FallbackClient()
+    assert c._fallback_search("type 1 diabetes mellitus")[0]["conceptId"] == "46635009"
+    assert c._fallback_search("type 2 diabetes mellitus")[0]["conceptId"] == "44054006"

@@ -3,6 +3,7 @@ SNOMED-CT concept lookup via the public Snowstorm Browser API.
 Falls back to an embedded cache when the API is unreachable.
 """
 
+import re
 import time
 import requests
 from urllib.error import URLError
@@ -35,6 +36,19 @@ FALLBACK_CONCEPTS = {
     "asthma": {"conceptId": "195967001", "term": "Asthma"},
     "stroke": {"conceptId": "230690007", "term": "Cerebrovascular accident"},
 }
+
+
+def _normalise(term):
+    """Lower-case, drop possessives and punctuation, ignore word order."""
+    text = re.sub(r"'s\b", "", term.lower().replace("\u2019", "'"))
+    return frozenset(re.findall(r"[a-z0-9]+", text))
+
+
+# Whole-term index: every table key and every preferred term maps to its concept.
+_FALLBACK_INDEX = {}
+for _key, _val in FALLBACK_CONCEPTS.items():
+    for _name in (_key, _val["term"]):
+        _FALLBACK_INDEX.setdefault(_normalise(_name), _val)
 
 
 class SNOMEDClient:
@@ -174,18 +188,23 @@ class SNOMEDClient:
         }
 
     def _fallback_search(self, term_lower):
-        """Search the embedded fallback dictionary."""
-        results = []
-        for key, val in FALLBACK_CONCEPTS.items():
-            if term_lower in key or key in term_lower:
-                results.append({
-                    "conceptId": val["conceptId"],
-                    "term": val["term"],
-                    "fsn": "",
-                    "active": True,
-                    "source": "fallback",
-                })
-        return results
+        """
+        Search the embedded fallback table by whole normalised term.
+
+        Matches a table key or a concept's preferred term, ignoring case,
+        word order, possessives and punctuation. Qualified terms such as
+        "post-covid-19 condition" are not confirmed as the generic concept.
+        """
+        val = _FALLBACK_INDEX.get(_normalise(term_lower))
+        if val is None:
+            return []
+        return [{
+            "conceptId": val["conceptId"],
+            "term": val["term"],
+            "fsn": "",
+            "active": True,
+            "source": "fallback",
+        }]
 
     def is_api_available(self):
         if self._api_available is None:
