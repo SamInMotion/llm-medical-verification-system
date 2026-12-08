@@ -87,3 +87,57 @@ def test_not_verifiable_reports_source_grounding_without_a_score():
     assert out["score"] is None and out["status"] == "Not verifiable"
     assert out["signal_breakdown"]["source"] == 0.2 and out["signal_breakdown"]["llm"] == 0.1
     assert out["evidence"]["icd10"] == "not applicable"
+
+
+from pipeline.confidence import description_consistency as _dc, score_entity as _se
+
+
+def _icd(code, description):
+    return {"found": True, "match_type": "exact", "code": code, "description": description}
+
+
+def test_wrong_disease_code_is_inconsistent():
+    entity = {"text_mention": "essential hypertension", "icd10_code": "G30.9",
+              "icd10_description": "Essential (primary) hypertension, unspecified", "confidence": "high"}
+    assert _dc(entity, _icd("G30.9", "Alzheimer's disease, unspecified")) == {
+        "consistent": False, "unexplained": ["alzheimer", "disease"]}
+
+
+def test_digit_conflict_is_inconsistent():
+    entity = {"text_mention": "Type 2 diabetes mellitus", "icd10_description": "Diabetes mellitus without complications"}
+    assert _dc(entity, _icd("E10.9", "Type 1 diabetes mellitus without complications")) == {
+        "consistent": False, "unexplained": ["1"]}
+
+
+def test_paraphrase_is_consistent():
+    entity = {"text_mention": "sepsis", "icd10_description": "Sepsis, unspecified"}
+    assert _dc(entity, _icd("A41.9", "Sepsis, unspecified organism")) == {"consistent": True, "unexplained": []}
+
+
+def test_norwegian_mention_with_english_description_is_consistent():
+    entity = {"text_mention": "hypertensjon", "icd10_description": "Essential (primary) hypertension"}
+    assert _dc(entity, _icd("I10", "Essential (primary) hypertension"))["consistent"] is True
+
+
+def test_missing_or_non_string_description_is_not_evaluated():
+    assert _dc({"text_mention": "hypertensjon"}, _icd("I10", "Essential (primary) hypertension")) is None
+    assert _dc({"text_mention": 5, "icd10_description": 7}, _icd("I10", "Essential (primary) hypertension")) is None
+    assert _dc({"icd10_description": "x"}, {"found": True, "match_type": "exact"}) is None
+
+
+def test_inconsistent_exact_match_gets_no_icd_credit():
+    entity = {"text_mention": "essential hypertension", "icd10_code": "G30.9", "confidence": "high",
+              "icd10_description": "Essential (primary) hypertension, unspecified"}
+    snomed = {"found": True, "preferred_term": "Essential hypertension", "conceptId": "59621000"}
+    out = _se(entity, _icd("G30.9", "Alzheimer's disease, unspecified"), snomed, "Patient has essential hypertension.")
+    assert out["signal_breakdown"]["icd10"] == 0.0
+    assert out["status"] != "Grounded"
+    assert "disagrees" in out["evidence"]["icd10"]
+    assert out["evidence"]["description_check"].startswith("mismatch")
+
+
+def test_consistent_exact_match_keeps_full_icd_credit():
+    entity = {"text_mention": "sepsis", "icd10_description": "Sepsis, unspecified", "confidence": "high"}
+    out = _se(entity, _icd("A41.9", "Sepsis, unspecified organism"), {"found": False}, "Patient has sepsis.")
+    assert out["signal_breakdown"]["icd10"] == 0.3
+    assert "description_check" not in out["evidence"]

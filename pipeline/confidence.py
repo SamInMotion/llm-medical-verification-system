@@ -18,6 +18,8 @@ Weight rationale:
   in source text. This rewards convergent evidence.
 """
 
+import re
+
 from rapidfuzz import fuzz
 
 WEIGHT_ICD = 0.30
@@ -35,6 +37,51 @@ FUZZY_THRESHOLD = 70
 # SNOMED fallback table holds diseases only. If the model proposes a code for one
 # of these it is still verified; with no code there is nothing to check.
 NON_DIAGNOSTIC_TYPES = {"procedure", "medication", "anatomy", "other"}
+
+# Description-consistency check: words that carry no distinguishing meaning in ICD descriptions.
+_DESCRIPTION_STOPWORDS = {"of", "the", "and", "or", "in", "due", "to", "by",
+                          "unspecified", "specified", "other", "nos", "nec", "organism"}
+# An exact code match is inconsistent when this share of the official description is unexplained.
+MISMATCH_FRACTION = 0.5
+
+
+def _text(value):
+    return value if isinstance(value, str) else ""
+
+
+def _content_tokens(text):
+    text = re.sub(r"'s\b", "", _text(text).lower().replace("\u2019", "'"))
+    return set(re.findall(r"[a-z0-9]+", text)) - _DESCRIPTION_STOPWORDS
+
+
+def description_consistency(entity, icd_result):
+    """
+    Check the model's own description of a code against the official description.
+
+    Returns None when there is nothing to compare. Otherwise returns
+    {"consistent": bool, "unexplained": [terms]}. Official terms are "explained"
+    if they appear in the model's description or in the text mention. A digit
+    that is unexplained (Type 1 vs Type 2) or at least half of the official
+    terms being unexplained makes the pair inconsistent.
+
+    This is a self-consistency check, not independent evidence that the code fits
+    the mention: a model that gives a wrong code together with that code's true
+    description passes. It is meant for exact matches only. Measured in
+    evidence/54 and evidence/55: no false flags on 25 correct entities, 4 of 4
+    wrong probe codes caught, ~95% of cross-category and ~62% of same-category
+    synthetic swaps caught.
+    """
+    official = _content_tokens(icd_result.get("description"))
+    claimed = _text(entity.get("icd10_description")).strip()
+    if not official or not claimed:
+        return None
+    explained = _content_tokens(claimed) | _content_tokens(entity.get("text_mention"))
+    unexplained = official - explained
+    conflict = any(token.isdigit() for token in unexplained)
+    return {
+        "consistent": not (conflict or len(unexplained) / len(official) >= MISMATCH_FRACTION),
+        "unexplained": sorted(unexplained),
+    }
 
 
 def score_entity(entity, icd_result, snomed_result, source_text):
@@ -59,6 +106,11 @@ def score_entity(entity, icd_result, snomed_result, source_text):
         if match_type == "exact":
             icd_score = 1.0
             evidence["icd10"] = "exact match"
+            consistency = description_consistency(entity, icd_result)
+            if consistency is not None and not consistency["consistent"]:
+                icd_score = 0.0
+                evidence["icd10"] = "code exists but official description disagrees with the model's description"
+                evidence["description_check"] = "mismatch (unexplained terms: " + ", ".join(consistency["unexplained"]) + ")"
         elif match_type == "parent":
             icd_score = 0.6
             evidence["icd10"] = f"parent match ({icd_result.get('code', '')})"

@@ -15,12 +15,24 @@ def extract_returning(monkeypatch, payload):
     monkeypatch.setattr(verifier, "extract_entities", lambda text, api_key=None: payload)
 
 
-def test_wrong_but_valid_code_is_grounded(monkeypatch, network_down):
-    """F03: G31.9 exists, so a code that does not fit the mention scores 1.0."""
+def test_wrong_but_valid_code_gets_no_icd_credit(monkeypatch, network_down):
+    """F03 (fixed): G31.9 exists but its official description contradicts the model's own
+    description, so it earns no ICD credit. SNOMED fallback and source grounding still
+    count, which leaves the entity Partial."""
     extract_returning(monkeypatch, {"entities": [entity()], "language_detected": "en"})
     v = verifier.verify_text("Patient has diabetes.")["verified_entities"][0]
     assert v["icd10"]["llm_description"] == "Diabetes"
     assert v["icd10"]["verified_description"] == "Degenerative disease of nervous system, unspecified"
+    assert (v["confidence"]["score"], v["confidence"]["status"]) == (0.6, "Partial")
+    assert "disagrees" in v["confidence"]["evidence"]["icd10"]
+
+
+def test_correct_code_with_consistent_description_is_grounded(monkeypatch, network_down):
+    extract_returning(monkeypatch, {"entities": [entity(
+        icd10_code="E11.9", icd10_description="Type 2 diabetes mellitus without complications",
+        snomed_concept_id="44054006", snomed_preferred_term="type 2 diabetes mellitus")],
+        "language_detected": "en"})
+    v = verifier.verify_text("Patient has diabetes.")["verified_entities"][0]
     assert (v["confidence"]["score"], v["confidence"]["status"]) == (1.0, "Grounded")
 
 
@@ -57,7 +69,8 @@ def test_summary_counts_and_average(monkeypatch, network_down):
                "language_detected": "en"}
     extract_returning(monkeypatch, payload)
     summary = verifier.verify_text("Patient has diabetes.")["summary"]
-    assert summary == {"total": 2, "grounded": 1, "partial": 0, "ungrounded": 1, "not_verifiable": 0, "avg_score": 0.55}
+    # entity() carries the F03 wrong code (G31.9 for "diabetes"), which no longer earns ICD credit.
+    assert summary == {"total": 2, "grounded": 0, "partial": 1, "ungrounded": 1, "not_verifiable": 0, "avg_score": 0.35}
 
 
 def test_non_string_icd_code_does_not_raise(monkeypatch, network_down):
