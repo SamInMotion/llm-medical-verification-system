@@ -21,7 +21,7 @@ from pipeline.verifier import verify_text
 
 
 def load_test_cases(path="evaluation/test_cases.json", case_ids=None):
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8") as f:
         cases = json.load(f)
     if case_ids:
         cases = [c for c in cases if c["id"] in case_ids]
@@ -46,6 +46,7 @@ def evaluate_case(case, api_key):
         "entities_grounded": 0,
         "entities_partial": 0,
         "entities_ungrounded": 0,
+        "error": results.get("error") or (results.get("summary") or {}).get("error"),
     }
 
     # Count status distribution
@@ -66,7 +67,7 @@ def evaluate_case(case, api_key):
 
         matched = False
         for v in verified:
-            extracted_code = v.get("icd10", {}).get("code", "")
+            extracted_code = str(v.get("icd10", {}).get("code") or "")
             if extracted_code.upper() == exp_code.upper():
                 matched = True
                 break
@@ -78,7 +79,7 @@ def evaluate_case(case, api_key):
 
     # Hallucination trap check: non-medical text should produce zero entities
     if case["category"] == "hallucination_trap":
-        evaluation["hallucination_test"] = len(verified) == 0
+        evaluation["hallucination_test"] = len(verified) == 0 and not evaluation["error"]
 
     return evaluation
 
@@ -104,6 +105,8 @@ def run_benchmark(api_key, case_ids=None, verbose=True):
             extracted = eval_result["extracted_count"]
             grounded = eval_result["entities_grounded"]
             print(f"{extracted} entities, {grounded} grounded")
+            if eval_result["error"]:
+                print(f"    ERROR: {eval_result['error']}")
 
         # Small delay between API calls
         time.sleep(1)
@@ -131,6 +134,7 @@ def print_summary(results):
     print("=" * 50)
     print(f"Test cases run: {total_cases}")
     print(f"Total entities extracted: {total_entities}")
+    print(f"Cases with extraction errors: {sum(1 for r in results if r.get('error'))}")
     print()
 
     if total_icd_checks > 0:

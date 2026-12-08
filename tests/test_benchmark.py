@@ -47,8 +47,25 @@ def test_norwegian_cases_use_special_characters():
     assert any(ch in text for ch in "æøåÆØÅ")
 
 
-@pytest.mark.xfail(strict=True, reason="F02: extraction errors are swallowed")
 def test_trap_does_not_pass_when_extraction_failed(monkeypatch):
     case = {"id": "t", "category": "hallucination_trap", "text": "x", "expected_entities": []}
     monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: fake_result(error="API down"))
     assert bm.evaluate_case(case, "k").get("hallucination_test") is not True
+
+
+def _b1_case(category="standard", expected=None):
+    return {"id": "t", "category": category, "text": "x", "expected_entities": expected or []}
+
+
+def test_null_icd_code_does_not_crash(monkeypatch):
+    fake = {"verified_entities": [{"icd10": {"code": None}, "confidence": {"status": "Ungrounded"}}]}
+    monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: fake)
+    out = bm.evaluate_case(_b1_case(expected=[{"icd10_code": "E11.9"}]), "k")
+    assert out["icd_matches"] == 0 and out["icd_mismatches"] == 1
+
+
+def test_extraction_error_is_recorded_and_trap_fails(monkeypatch):
+    monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: {"verified_entities": [], "summary": {"total": 0, "error": "boom"}})
+    out = bm.evaluate_case(_b1_case(category="hallucination_trap"), "k")
+    assert out["error"] == "boom"
+    assert out["hallucination_test"] is False
