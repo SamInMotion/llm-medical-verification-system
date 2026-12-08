@@ -124,3 +124,12 @@ def test_condition_without_code_stays_ungrounded(monkeypatch):
                                       "confidence": "low"}], text="floxitremia noted")
     assert out["verified_entities"][0]["confidence"]["status"] == "Ungrounded"
     assert out["summary"]["ungrounded"] == 1
+
+
+def test_code_echo_mention_is_not_verifiable(monkeypatch):
+    out = _verify_with(monkeypatch, [{"text_mention": "G30.9", "entity_type": "condition", "icd10_code": "G30.9",
+                                      "icd10_description": "Alzheimer's disease, unspecified", "confidence": "high"}],
+                       text="Coded as G30.9 in the record.")
+    conf = out["verified_entities"][0]["confidence"]
+    assert conf["status"] == "Not verifiable" and conf["score"] is None
+    assert "ICD-10 code string" in conf["evidence"]["note"]

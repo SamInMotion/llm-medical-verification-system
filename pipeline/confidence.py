@@ -44,6 +44,10 @@ _DESCRIPTION_STOPWORDS = {"of", "the", "and", "or", "in", "due", "to", "by",
 # An exact code match is inconsistent when this share of the official description is unexplained.
 MISMATCH_FRACTION = 0.5
 
+# A mention that is itself an ICD-10 code (for example "G30.9") is a code echoed from the
+# text, not a clinical term; there is nothing to ground it against.
+_ICD_CODE_PATTERN = re.compile(r"^[A-TV-Z][0-9][0-9AB](\.[0-9A-Z]{1,4})?$", re.IGNORECASE)
+
 
 def _text(value):
     return value if isinstance(value, str) else ""
@@ -202,8 +206,17 @@ def _assign_status(icd_score, snomed_score, total):
     return "Ungrounded"
 
 
+def is_code_echo(entity):
+    """True when the mention is itself an ICD-10 code string rather than a clinical term."""
+    mention = entity.get("text_mention")
+    return isinstance(mention, str) and bool(_ICD_CODE_PATTERN.match(mention.strip()))
+
+
 def is_not_verifiable(entity):
-    """True for a non-diagnostic entity with no proposed code (no ontology applies)."""
+    """True when no ontology check applies: a code echoed as a mention, or a
+    non-diagnostic entity with no proposed code."""
+    if is_code_echo(entity):
+        return True
     return entity.get("entity_type") in NON_DIAGNOSTIC_TYPES and not entity.get("icd10_code")
 
 
@@ -218,13 +231,16 @@ def score_not_verifiable(entity, source_text):
     ratio = fuzz.partial_ratio(mention.lower(), source_text.lower()) if mention and source_text else 0
     grounded = ratio >= FUZZY_THRESHOLD
     llm_conf_raw = entity.get("confidence", "low")
+    note = ("mention is an ICD-10 code string, not a clinical term; nothing to ground it against"
+            if is_code_echo(entity)
+            else f"no configured ontology covers entity type '{entity.get('entity_type')}'")
     evidence = {
         "icd10": "not applicable",
         "snomed": "not applicable",
         "source_grounding": f"found in text (match: {ratio}%)" if grounded else f"weak match ({ratio}%)",
         "llm_confidence": llm_conf_raw,
         "status": "Not verifiable",
-        "note": f"no configured ontology covers entity type '{entity.get('entity_type')}'",
+        "note": note,
     }
     return {
         "score": None,

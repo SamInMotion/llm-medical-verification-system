@@ -141,3 +141,13 @@ def test_consistent_exact_match_keeps_full_icd_credit():
     out = _se(entity, _icd("A41.9", "Sepsis, unspecified organism"), {"found": False}, "Patient has sepsis.")
     assert out["signal_breakdown"]["icd10"] == 0.3
     assert "description_check" not in out["evidence"]
+
+
+from pipeline.confidence import is_code_echo as _is_echo
+
+
+def test_code_string_mentions_are_code_echoes():
+    for mention in ("G30.9", "g30.9", " E11.9 ", "R53", "A41.5", "E83.110", "Z00.0"):
+        assert _is_echo({"text_mention": mention}) is True
+    for mention in ("sepsis", "COVID-19", "PHQ-9", "CT scan", "Type 2 diabetes", "A1C", "", None, 5):
+        assert _is_echo({"text_mention": mention}) is False
