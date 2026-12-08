@@ -60,7 +60,6 @@ def test_summary_counts_and_average(monkeypatch, network_down):
     assert summary == {"total": 2, "grounded": 1, "partial": 0, "ungrounded": 1, "avg_score": 0.55}
 
 
-@pytest.mark.xfail(strict=True, reason="F12: non-string ICD code raises AttributeError")
 def test_non_string_icd_code_does_not_raise(monkeypatch, network_down):
     extract_returning(monkeypatch, {"entities": [entity(icd10_code=123)], "language_detected": "en"})
     verifier.verify_text("x")

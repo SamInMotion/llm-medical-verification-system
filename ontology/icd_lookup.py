@@ -141,6 +141,8 @@ class ICDLookup:
         return raw_code
 
     def lookup(self, code):
+        if not isinstance(code, str):
+            return {"found": False, "code": str(code)}
         code = code.strip().upper()
         if not code:
             return {"found": False, "code": code}
@@ -152,6 +154,20 @@ class ICDLookup:
                 "description": self.codes[code],
                 "match_type": "exact",
             }
+
+        # A category code (for example B96.2) is valid but not billable: more
+        # specific codes sit beneath it. Report that instead of "not found".
+        formatted = self._format_code(code)
+        if len(formatted.replace(".", "")) >= 3:
+            subcodes = sum(1 for c in self.codes if c != formatted and c.startswith(formatted))
+            if subcodes:
+                return {
+                    "found": True,
+                    "code": code,
+                    "description": "",
+                    "match_type": "category",
+                    "subcode_count": subcodes,
+                }
 
         truncated = code
         while len(truncated) > 3:

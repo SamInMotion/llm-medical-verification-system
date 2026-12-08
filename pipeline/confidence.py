@@ -57,6 +57,9 @@ def score_entity(entity, icd_result, snomed_result, source_text):
         elif match_type == "parent":
             icd_score = 0.6
             evidence["icd10"] = f"parent match ({icd_result.get('code', '')})"
+        elif match_type == "category":
+            icd_score = 0.6
+            evidence["icd10"] = f"category code ({icd_result.get('subcode_count', 0)} more specific codes)"
         else:
             icd_score = 0.8
             evidence["icd10"] = "found"

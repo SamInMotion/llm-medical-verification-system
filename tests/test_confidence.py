@@ -57,3 +57,15 @@ def test_found_without_known_match_type_scores_point_eight():
 def test_abbreviation_fails_source_grounding():
     r = score_entity(entity("MI"), EXACT, SNOMED_OK, "Patient had a myocardial infarction.")
     assert r["evidence"]["source_grounding"].startswith("weak match")
+
+
+from pipeline.confidence import score_entity as _score_entity
+
+
+def test_category_code_cannot_be_grounded():
+    entity = {"text_mention": "sepsis", "confidence": "high"}
+    icd = {"found": True, "match_type": "category", "code": "A41.5", "subcode_count": 6}
+    snomed = {"found": True, "preferred_term": "Sepsis", "conceptId": "91302008"}
+    out = _score_entity(entity, icd, snomed, "sepsis")
+    assert out["status"] == "Partial"
+    assert out["evidence"]["icd10"] == "category code (6 more specific codes)"

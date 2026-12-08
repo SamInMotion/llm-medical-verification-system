@@ -23,8 +23,8 @@ def test_exact_match_normalises_input(full, raw):
     assert (r["found"], r["match_type"], r["code"]) == (True, "exact", "E11.9")
 
 
-def test_category_code_is_not_found(full):
-    assert full.lookup("E11")["found"] is False
+def test_category_code_is_reported_as_category(full):
+    assert full.lookup("E11")["match_type"] == "category"
 
 
 @pytest.mark.parametrize(
@@ -51,6 +51,31 @@ def test_fallback_when_no_data_file(tmp_path):
     assert icd.lookup("E11.9")["found"]
 
 
-@pytest.mark.xfail(strict=True, reason="F12: non-string code raises AttributeError")
 def test_non_string_code_returns_not_found(full):
     assert full.lookup(123)["found"] is False
+
+
+from ontology.icd_lookup import ICDLookup as _Lookup
+
+
+def _small_lookup():
+    lk = _Lookup.__new__(_Lookup)
+    lk.codes = {"B96.20": "Unspecified E. coli", "B96.21": "STEC O157", "I10": "Essential (primary) hypertension"}
+    return lk
+
+
+def test_category_code_is_recognised_with_subcode_count():
+    out = _small_lookup().lookup("B96.2")
+    assert out["found"] is True and out["match_type"] == "category" and out["subcode_count"] == 2
+
+
+def test_billable_code_is_still_an_exact_match():
+    assert _small_lookup().lookup("B96.20")["match_type"] == "exact"
+
+
+def test_code_that_is_neither_billable_nor_a_category_is_not_found():
+    assert _small_lookup().lookup("Z49.1")["found"] is False
+
+
+def test_two_character_prefix_is_not_a_category():
+    assert _small_lookup().lookup("B9")["found"] is False
