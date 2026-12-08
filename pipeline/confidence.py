@@ -53,6 +53,13 @@ def _text(value):
     return value if isinstance(value, str) else ""
 
 
+def _id_text(value):
+    """A model-supplied concept ID as a string, or "" when absent or not a plain ID."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return ""
+    return str(value).strip()
+
+
 def _content_tokens(text):
     text = re.sub(r"'s\b", "", _text(text).lower().replace("\u2019", "'"))
     return set(re.findall(r"[a-z0-9]+", text)) - _DESCRIPTION_STOPWORDS
@@ -134,6 +141,10 @@ def score_entity(entity, icd_result, snomed_result, source_text):
         preferred = snomed_result.get("preferred_term", "")
         concept_id = snomed_result.get("conceptId", "")
         evidence["snomed"] = f"confirmed ({concept_id}: {preferred})"
+        claimed_id = _id_text(entity.get("snomed_concept_id"))
+        if claimed_id and concept_id and claimed_id != str(concept_id):
+            snomed_score = 0.6
+            evidence["concept_id_check"] = f"model gave {claimed_id}, matched concept is {concept_id}"
     else:
         evidence["snomed"] = "not found"
 

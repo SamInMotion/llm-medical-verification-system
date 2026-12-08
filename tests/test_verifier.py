@@ -19,7 +19,7 @@ def test_wrong_but_valid_code_gets_no_icd_credit(monkeypatch, network_down):
     """F03 (fixed): G31.9 exists but its official description contradicts the model's own
     description, so it earns no ICD credit. SNOMED fallback and source grounding still
     count, which leaves the entity Partial."""
-    extract_returning(monkeypatch, {"entities": [entity()], "language_detected": "en"})
+    extract_returning(monkeypatch, {"entities": [entity(snomed_concept_id="73211009")], "language_detected": "en"})
     v = verifier.verify_text("Patient has diabetes.")["verified_entities"][0]
     assert v["icd10"]["llm_description"] == "Diabetes"
     assert v["icd10"]["verified_description"] == "Degenerative disease of nervous system, unspecified"
@@ -36,12 +36,15 @@ def test_correct_code_with_consistent_description_is_grounded(monkeypatch, netwo
     assert (v["confidence"]["score"], v["confidence"]["status"]) == (1.0, "Grounded")
 
 
-def test_llm_concept_id_is_ignored(monkeypatch, network_down):
-    """F08: the concept ID the model gave is never checked."""
+def test_llm_concept_id_is_compared_to_the_matched_concept(monkeypatch, network_down):
+    """F08 (fixed): the model's ID is reported next to the verified ID and costs SNOMED credit."""
     extract_returning(monkeypatch, {"entities": [entity()], "language_detected": "en"})
     v = verifier.verify_text("Patient has diabetes.")["verified_entities"][0]
     assert v["snomed"]["concept_id"] == "1"
+    assert v["snomed"]["verified_concept_id"] == "73211009"
     assert v["snomed"]["found"] is True
+    assert v["confidence"]["signal_breakdown"]["snomed"] == 0.18
+    assert v["confidence"]["evidence"]["concept_id_check"] == "model gave 1, matched concept is 73211009"
 
 
 def test_metadata_reports_modes(monkeypatch, network_down):
@@ -65,7 +68,7 @@ def test_empty_entities_shape(monkeypatch):
 
 
 def test_summary_counts_and_average(monkeypatch, network_down):
-    payload = {"entities": [entity(), entity(text_mention="zzqx", icd10_code="", snomed_preferred_term="")],
+    payload = {"entities": [entity(snomed_concept_id="73211009"), entity(text_mention="zzqx", icd10_code="", snomed_preferred_term="")],
                "language_detected": "en"}
     extract_returning(monkeypatch, payload)
     summary = verifier.verify_text("Patient has diabetes.")["summary"]
@@ -133,3 +136,16 @@ def test_code_echo_mention_is_not_verifiable(monkeypatch):
     conf = out["verified_entities"][0]["confidence"]
     assert conf["status"] == "Not verifiable" and conf["score"] is None
     assert "ICD-10 code string" in conf["evidence"]["note"]
+
+
+def test_verified_concept_id_is_reported(monkeypatch, network_down):
+    extract_returning(monkeypatch, {"entities": [entity(snomed_concept_id="44054006",
+                                                        snomed_preferred_term="type 2 diabetes mellitus")],
+                                    "language_detected": "en"})
+    v = verifier.verify_text("Patient has diabetes.")["verified_entities"][0]
+    assert v["snomed"]["verified_concept_id"] == "44054006"
+
+
+def test_not_verifiable_entity_has_empty_verified_concept_id(monkeypatch):
+    out = _verify_with(monkeypatch, [{"text_mention": "CT scan", "entity_type": "procedure", "confidence": "high"}])
+    assert out["verified_entities"][0]["snomed"]["verified_concept_id"] == ""

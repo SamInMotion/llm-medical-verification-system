@@ -151,3 +151,20 @@ def test_code_string_mentions_are_code_echoes():
         assert _is_echo({"text_mention": mention}) is True
     for mention in ("sepsis", "COVID-19", "PHQ-9", "CT scan", "Type 2 diabetes", "A1C", "", None, 5):
         assert _is_echo({"text_mention": mention}) is False
+
+
+def test_concept_id_that_differs_from_matched_concept_caps_snomed_credit():
+    entity = {"text_mention": "type 2 diabetes mellitus", "snomed_concept_id": "234860001", "confidence": "high"}
+    snomed = {"found": True, "preferred_term": "Type 2 diabetes mellitus", "conceptId": "44054006"}
+    out = _se(entity, {"found": False}, snomed, "Patient has type 2 diabetes mellitus.")
+    assert out["signal_breakdown"]["snomed"] == 0.18
+    assert out["evidence"]["concept_id_check"] == "model gave 234860001, matched concept is 44054006"
+
+
+def test_matching_or_missing_concept_id_keeps_full_snomed_credit():
+    snomed = {"found": True, "preferred_term": "Type 2 diabetes mellitus", "conceptId": "44054006"}
+    for claimed in ("44054006", " 44054006 ", 44054006, "", None, ["x"]):
+        entity = {"text_mention": "type 2 diabetes mellitus", "snomed_concept_id": claimed, "confidence": "high"}
+        out = _se(entity, {"found": False}, snomed, "type 2 diabetes mellitus")
+        assert out["signal_breakdown"]["snomed"] == 0.3
+        assert "concept_id_check" not in out["evidence"]

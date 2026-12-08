@@ -119,13 +119,17 @@ def format_results(results):
         sno = entity.get("snomed", {})
         if sno.get("found"):
             source_note = f" (source: {sno.get('source', '')})" if sno.get("source") else ""
-            lines.append(f"**SNOMED-CT:** {sno.get('concept_id', '?')}{source_note}")
+            verified_id = str(sno.get("verified_concept_id") or "?")
+            lines.append(f"**SNOMED-CT:** {verified_id}{source_note}")
+            model_id = sno.get("concept_id")
+            if model_id and verified_id != "?" and str(model_id).strip() != verified_id:
+                lines.append(f"  Model proposed ID {model_id}, which does not match the verified concept")
             lines.append(f"  LLM said: {sno.get('llm_term', 'N/A')}")
             verified_term = sno.get("verified_term", "")
             if verified_term:
                 lines.append(f"  Verified: {verified_term}")
         else:
-            lines.append(f"**SNOMED-CT:** {sno.get('concept_id', '?')} -- NOT FOUND")
+            lines.append(f"**SNOMED-CT:** no match for the model's term (model proposed ID: {sno.get('concept_id') or 'none'})")
 
         # Evidence summary
         lines.append(f"**Evidence:** ICD={evidence.get('icd10', '?')}, "
