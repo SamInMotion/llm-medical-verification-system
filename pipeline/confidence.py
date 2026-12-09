@@ -185,7 +185,7 @@ def score_entity(entity, icd_result, snomed_result, source_text):
     total = round(total, 2)
 
     # Status label
-    status = _assign_status(icd_score, snomed_score, total)
+    status = _assign_status(icd_score, snomed_score)
     if status == "Grounded" and source_score < 0.8:
         status = "Partial"
         evidence["status_note"] = "capped at Partial: entity not found in the source text"
@@ -205,7 +205,7 @@ def score_entity(entity, icd_result, snomed_result, source_text):
     }
 
 
-def _assign_status(icd_score, snomed_score, total):
+def _assign_status(icd_score, snomed_score):
     """
     Assign a human-readable status label.
 
@@ -268,15 +268,3 @@ def score_not_verifiable(entity, source_text):
             "bonus": 0.0,
         },
     }
-
-
-def status_emoji(status):
-    """Return a plain text indicator for each status level."""
-    # Using text markers instead of emoji per code style guidelines
-    if status == "Grounded":
-        return "[OK]"
-    if status == "Partial":
-        return "[??]"
-    if status == "Not verifiable":
-        return "[--]"
-    return "[XX]"
