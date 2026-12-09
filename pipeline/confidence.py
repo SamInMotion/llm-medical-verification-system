@@ -186,6 +186,9 @@ def score_entity(entity, icd_result, snomed_result, source_text):
 
     # Status label
     status = _assign_status(icd_score, snomed_score, total)
+    if status == "Grounded" and source_score < 0.8:
+        status = "Partial"
+        evidence["status_note"] = "capped at Partial: entity not found in the source text"
     evidence["status"] = status
 
     return {

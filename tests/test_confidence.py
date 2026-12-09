@@ -26,11 +26,17 @@ def test_all_signals_agree():
     assert r["signal_breakdown"]["bonus"] == 0.1
 
 
-def test_mention_absent_still_grounded():
-    """F04: source grounding changes the score, not the status."""
+def test_mention_absent_is_capped_at_partial():
+    """F04 (fixed): an entity that is not in the source text cannot be Grounded."""
     r = score_entity(entity("pneumothorax"), EXACT, SNOMED_OK, "Patient has hypertension.")
-    assert (r["score"], r["status"]) == (0.7, "Grounded")
+    assert (r["score"], r["status"]) == (0.7, "Partial")
+    assert r["evidence"]["status_note"] == "capped at Partial: entity not found in the source text"
     assert "convergent_bonus" not in r["evidence"]
+
+
+def test_mention_present_keeps_grounded():
+    r = score_entity(entity("hypertension"), EXACT, SNOMED_OK, "Patient has hypertension.")
+    assert r["status"] == "Grounded" and "status_note" not in r["evidence"]
 
 
 def test_nothing_found_without_llm_confidence():

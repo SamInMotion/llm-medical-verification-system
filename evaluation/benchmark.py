@@ -1,6 +1,6 @@
 """
 Benchmark runner for MedTermCheck.
-Measures ICD-10 accuracy, entity recall, and hallucination detection
+Measures gold ICD code recall, entity counts by status, and hallucination trap results
 against the annotated test cases.
 
 Usage:
@@ -148,7 +148,7 @@ def print_summary(results):
 
     if total_icd_checks > 0:
         icd_accuracy = total_icd_matches / total_icd_checks * 100
-        print(f"ICD-10 accuracy: {total_icd_matches}/{total_icd_checks} ({icd_accuracy:.0f}%)")
+        print(f"Gold ICD code recall: {total_icd_matches}/{total_icd_checks} ({icd_accuracy:.0f}%)")
 
     if total_entities > 0:
         print(f"Grounded: {total_grounded}/{total_entities} ({total_grounded/total_entities*100:.0f}%)")

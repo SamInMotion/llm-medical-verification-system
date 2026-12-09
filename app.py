@@ -165,7 +165,7 @@ def build_app():
             "# MedTermCheck\n"
             "Verify medical entities extracted by LLMs against SNOMED-CT and ICD-10 ontologies.\n\n"
             "Paste clinical text below. The system will extract medical entities using Claude, "
-            "then verify each entity against two independent ontology sources and assign a "
+            "then verify each entity against ICD-10 and SNOMED-CT and assign a "
             "confidence score based on four verification signals."
         )
 

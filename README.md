@@ -54,7 +54,7 @@ Each verified entity receives a score between 0.0 and 1.0 based on four signals 
 The model's confidence label is mapped to a number: high 1.0, medium 0.6, low 0.3.
 
 Status labels:
-- **Grounded**: ICD-10 and SNOMED-CT both confirm the entity
+- **Grounded**: ICD-10 and SNOMED-CT both confirm the entity and it appears in the source text
 - **Partial**: one ontology confirms, or an ICD-10 match is only a parent or category match, or a SNOMED-CT concept ID disagrees with the matched concept
 - **Ungrounded**: neither ontology confirms, including exact ICD-10 codes whose official description disagrees with the model's description
 - **Not verifiable**: no configured ontology covers the entity. This applies to procedures, medications, anatomy and other entities with no proposed code, and to mentions that are themselves code strings. These entities get no score and are left out of the average.
