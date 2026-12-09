@@ -1,5 +1,4 @@
-anthropic>=0.40.0
-gradio>=5.0.0
-requests>=2.31.0
-pandas>=2.0.0
-rapidfuzz>=3.0.0
+anthropic>=2.18,<3
+gradio>=6.9,<7
+requests>=2.34,<3
+rapidfuzz>=3.14,<4

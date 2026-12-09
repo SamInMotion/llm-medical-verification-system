@@ -166,7 +166,11 @@ def build_app():
             "Verify medical entities extracted by LLMs against SNOMED-CT and ICD-10 ontologies.\n\n"
             "Paste clinical text below. The system will extract medical entities using Claude, "
             "then verify each entity against ICD-10 and SNOMED-CT and assign a "
-            "confidence score based on four verification signals."
+            "confidence score based on four verification signals.\n\n"
+            "**Privacy:** this is a research demo. Do not enter patient-identifiable or real clinical records. "
+            "The text is sent to the Anthropic API for extraction, your API key is sent to this "
+            "Space's server to make the request, and entity terms are sent to a public SNOMED-CT "
+            "server when it is reachable."
         )
 
         with gr.Row():
@@ -195,11 +199,15 @@ def build_app():
         gr.Markdown(
             "---\n"
             "**How scoring works:** Each entity is verified against ICD-10 (local lookup, weight 0.30), "
-            "SNOMED-CT (API lookup, weight 0.30), source text grounding (fuzzy match, weight 0.20), "
+            "SNOMED-CT (public API when reachable, otherwise a built-in 20-concept dictionary, weight 0.30), "
+            "source text grounding (fuzzy match, weight 0.20), "
             "and the LLM's own confidence (weight 0.10). A convergent evidence bonus (0.10) is added "
             "when all three verification sources agree.\n\n"
+            "**Statuses:** Grounded needs ICD-10, SNOMED-CT and the source text to agree. "
+            "Entities with no diagnosis code, such as medications or anatomy, are Not verifiable and get no score.\n\n"
             "**Limitations:** This is a research demo, not a clinical tool. "
-            "The evaluation set is small (20 annotated cases). "
+            "A code that exists and has a consistent description can still be the wrong code for the patient. "
+            "The evaluation set is small (22 test cases with single-reference labels). "
             "Results depend on Claude API availability and SNOMED-CT API uptime. "
             "Norwegian text support is functional but less thoroughly tested than English.\n\n"
             "Built by Samuel Okoe-Mensah | "
