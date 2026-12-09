@@ -236,5 +236,37 @@
       }
     ],
     "notes": "Symptom with negative workup. Tests appropriate coding of undifferentiated symptoms."
+  },
+  {
+    "id": "tc21",
+    "category": "norwegian",
+    "text": "Pasienten er innlagt på sykehus med lungebetennelse og får antibiotika. Tidligere diagnostisert med hypertensjon og kronisk obstruktiv lungesykdom.",
+    "expected_entities": [
+      {
+        "text_mention": "lungebetennelse",
+        "icd10_code": "J18.9"
+      },
+      {
+        "text_mention": "hypertensjon",
+        "icd10_code": "I10"
+      },
+      {
+        "text_mention": "kronisk obstruktiv lungesykdom",
+        "icd10_code": "J44.9"
+      }
+    ],
+    "notes": "Norwegian text with three conditions and the letter å. Added for F22."
+  },
+  {
+    "id": "tc22",
+    "category": "norwegian",
+    "text": "Gutten på åtte år har astma, særlig plager om natten. Han får oppfølging hos barnelege og bruker inhalator.",
+    "expected_entities": [
+      {
+        "text_mention": "astma",
+        "icd10_code": "J45.909"
+      }
+    ],
+    "notes": "Norwegian text with the letters å, æ and ø. Added for F22."
   }
 ]

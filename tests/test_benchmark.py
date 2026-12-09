@@ -20,15 +20,15 @@ def fake_result(entities=(), error=None):
 
 def test_case_inventory():
     cases = load()
-    assert len(cases) == 20
+    assert len(cases) == 22
     assert Counter(c["category"] for c in cases) == {
-        "standard": 7, "norwegian": 4, "hallucination_trap": 3, "wrong_code": 2, "rare": 2, "ambiguous": 2}
+        "standard": 7, "norwegian": 6, "hallucination_trap": 3, "wrong_code": 2, "rare": 2, "ambiguous": 2}
 
 
 def test_gold_icd_codes_exist_exactly(icd):
     codes = [e.get("icd10_code") or e.get("correct_icd10") for c in load() for e in c["expected_entities"]]
     codes = [c for c in codes if c]
-    assert len(codes) == 16
+    assert len(codes) == 20
     assert all(icd.lookup(c).get("match_type") == "exact" for c in codes)
 
 
@@ -41,7 +41,6 @@ def test_expected_code_read_from_correct_icd10(monkeypatch):
     assert (out["icd_matches"], out["icd_mismatches"], out["entities_grounded"]) == (1, 0, 1)
 
 
-@pytest.mark.xfail(strict=True, reason="F22: no Norwegian special characters in the test set")
 def test_norwegian_cases_use_special_characters():
     text = " ".join(c["text"] for c in load() if c["category"] == "norwegian")
     assert any(ch in text for ch in "æøåÆØÅ")
@@ -69,3 +68,14 @@ def test_extraction_error_is_recorded_and_trap_fails(monkeypatch):
     out = bm.evaluate_case(_b1_case(category="hallucination_trap"), "k")
     assert out["error"] == "boom"
     assert out["hallucination_test"] is False
+
+
+def test_new_norwegian_cases_have_special_characters_and_matching_mentions():
+    cases = {c["id"]: c for c in load()}
+    for cid in ("tc21", "tc22"):
+        case = cases[cid]
+        assert case["category"] == "norwegian"
+        assert any(ch in case["text"] for ch in "\u00e6\u00f8\u00e5")
+        for e in case["expected_entities"]:
+            assert e["text_mention"].lower() in case["text"].lower()
+    assert set("\u00e6\u00f8\u00e5") <= set(" ".join(c["text"] for c in cases.values()).lower())
