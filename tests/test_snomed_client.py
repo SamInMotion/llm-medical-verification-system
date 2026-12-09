@@ -71,7 +71,6 @@ def test_blank_search_makes_no_request(monkeypatch):
     assert SNOMEDClient().search("   ") == []
 
 
-@pytest.mark.xfail(strict=True, reason="F07: non-200 reply leaves fallback labelled api")
 def test_server_error_is_labelled_fallback(monkeypatch):
     serve(monkeypatch, FakeResponse(503))
     assert SNOMEDClient().verify_term("sepsis")["source"] == "fallback"
@@ -118,3 +117,38 @@ def test_fallback_ignores_snomed_semantic_tags():
 def test_fallback_still_rejects_other_parentheticals():
     c = _FallbackClient()
     assert c._fallback_search("Sepsis (neonatal)") == []
+
+
+class _Reply:
+    def __init__(self, status, payload):
+        self.status_code = status
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+_SEPSIS = {"items": [{"conceptId": "91302008", "pt": {"term": "Sepsis"},
+                      "fsn": {"term": "Sepsis (disorder)"}, "active": True}]}
+
+
+def test_reply_without_items_is_labelled_fallback(monkeypatch):
+    monkeypatch.setattr("ontology.snomed_client.requests.get", lambda *a, **k: _Reply(200, {"unexpected": True}))
+    c = SNOMEDClient()
+    assert c.verify_term("sepsis")["source"] == "fallback"
+    assert c._api_available is False
+
+
+def test_api_reply_with_items_is_labelled_api(monkeypatch):
+    monkeypatch.setattr("ontology.snomed_client.requests.get", lambda *a, **k: _Reply(200, _SEPSIS))
+    out = SNOMEDClient().verify_term("sepsis")
+    assert out["source"] == "api" and out["conceptId"] == "91302008"
+
+
+def test_source_label_follows_each_call(monkeypatch):
+    replies = iter([_Reply(200, _SEPSIS), _Reply(503, None)])
+    monkeypatch.setattr("ontology.snomed_client.requests.get", lambda *a, **k: next(replies))
+    c = SNOMEDClient()
+    assert c.verify_term("sepsis")["source"] == "api"
+    assert c.verify_term("pneumonia")["source"] == "fallback"
+    assert c._api_available is False

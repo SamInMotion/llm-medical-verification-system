@@ -66,6 +66,7 @@ class SNOMEDClient:
     def __init__(self):
         self._last_request_time = 0
         self._api_available = None  # unknown until first call
+        self._last_source = "fallback"  # where the most recent search got its answer
 
     def _rate_limit(self):
         elapsed = time.time() - self._last_request_time
@@ -84,6 +85,7 @@ class SNOMEDClient:
                 return response.json()
             else:
                 print(f"SNOMED API returned status {response.status_code}")
+                self._api_available = False
                 return None
         except requests.exceptions.Timeout:
             print("SNOMED API request timed out")
@@ -103,6 +105,7 @@ class SNOMEDClient:
         Search for SNOMED-CT concepts by term.
         Returns a list of matching concepts or falls back to embedded cache.
         """
+        self._last_source = "fallback"
         if not term or not term.strip():
             return []
 
@@ -112,6 +115,7 @@ class SNOMEDClient:
         data = self._get("concepts", params={"term": term, "limit": limit})
 
         if data and "items" in data:
+            self._last_source = "api"
             results = []
             for item in data["items"]:
                 results.append({
@@ -121,6 +125,9 @@ class SNOMEDClient:
                     "active": item.get("active", False),
                 })
             return results
+
+        if data is not None:
+            self._api_available = False  # a reply without "items" is not a usable live lookup
 
         # Fallback to embedded cache
         return self._fallback_search(term_lower)
@@ -170,7 +177,7 @@ class SNOMEDClient:
             return {
                 "found": False,
                 "term_searched": term,
-                "source": "fallback" if self._api_available is False else "api",
+                "source": self._last_source,
             }
 
         # Return the first active concept, or the first result if none are active
@@ -182,7 +189,7 @@ class SNOMEDClient:
                     "preferred_term": r["term"],
                     "fsn": r.get("fsn", ""),
                     "term_searched": term,
-                    "source": "fallback" if self._api_available is False else "api",
+                    "source": self._last_source,
                 }
 
         first = results[0]
@@ -193,7 +200,7 @@ class SNOMEDClient:
             "fsn": first.get("fsn", ""),
             "term_searched": term,
             "active": False,
-            "source": "fallback" if self._api_available is False else "api",
+            "source": self._last_source,
         }
 
     def _fallback_search(self, term_lower):
