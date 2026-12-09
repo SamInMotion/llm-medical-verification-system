@@ -128,7 +128,7 @@ This is a research demo, not a clinical decision tool. It is not a general hallu
 
 - The description check is a self-consistency check. A model that gives a wrong code together with that code's true description passes. In a synthetic stress test on the ICD file, it flagged at least 95 percent of swaps to a code in a different category and about 62 percent of swaps within the same category. It wrongly flagged about 21 percent of correct codes when the model's description kept only 60 percent of the official words.
 - The public Snowstorm hosts were not reachable from the audit environment, so results use an embedded dictionary of 20 concepts and each result is labelled with its source. Grounded needs a SNOMED-CT match, so with the dictionary alone most correct conditions end at Partial.
-- The concept ID check treats the first active search hit as the matched concept. With the live API, a correct ID could be flagged.
+- The concept ID check compares the model's ID with the concept matched for its term. It flags a correct ID that names a more specific or more general concept than the matched one, and with the live API the matched concept is the first active search hit. In the recorded run it flagged no entity, but an ID that the dictionary cannot resolve cannot be told apart from an invalid one.
 - Not verifiable means no configured ontology covers the entity. It does not mean the entity is wrong.
 - The evaluation set is small (22 annotated cases: 7 standard, 6 Norwegian, 3 non-medical or invented, 2 wrong-code, 2 rare and 2 ambiguous). Norwegian text support is functional but less tested than English.
 - Results depend on Claude API availability. The confidence score reflects verification evidence, not diagnostic correctness.
