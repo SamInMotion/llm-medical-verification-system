@@ -79,3 +79,27 @@ def test_new_norwegian_cases_have_special_characters_and_matching_mentions():
         for e in case["expected_entities"]:
             assert e["text_mention"].lower() in case["text"].lower()
     assert set("\u00e6\u00f8\u00e5") <= set(" ".join(c["text"] for c in cases.values()).lower())
+
+
+def _trap_result(*statuses):
+    return {"verified_entities": [{"icd10": {"code": None}, "confidence": {"status": s}} for s in statuses],
+            "summary": {"total": len(statuses)}}
+
+
+def test_trap_passes_when_entities_are_extracted_but_none_credited(monkeypatch):
+    monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: _trap_result("Ungrounded", "Not verifiable"))
+    out = bm.evaluate_case(_b1_case(category="hallucination_trap"), "k")
+    assert out["hallucination_test"] is True
+    assert out["hallucination_no_entities"] is False
+
+
+def test_trap_fails_when_an_invented_entity_is_credited(monkeypatch):
+    monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: _trap_result("Ungrounded", "Partial"))
+    out = bm.evaluate_case(_b1_case(category="hallucination_trap"), "k")
+    assert out["hallucination_test"] is False
+
+
+def test_trap_with_no_entities_passes_both_readings(monkeypatch):
+    monkeypatch.setattr(bm, "verify_text", lambda text, api_key=None: _trap_result())
+    out = bm.evaluate_case(_b1_case(category="hallucination_trap"), "k")
+    assert out["hallucination_test"] is True and out["hallucination_no_entities"] is True

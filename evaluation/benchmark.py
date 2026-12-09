@@ -80,9 +80,13 @@ def evaluate_case(case, api_key):
         else:
             evaluation["icd_mismatches"] += 1
 
-    # Hallucination trap check: non-medical text should produce zero entities
+    # Hallucination trap check. Passing means nothing was credited: no entity is Grounded
+    # or Partial. Extracting and flagging an invented entity is acceptable (see the case
+    # notes). hallucination_no_entities is the stricter reading: nothing was extracted.
     if case["category"] == "hallucination_trap":
-        evaluation["hallucination_test"] = len(verified) == 0 and not evaluation["error"]
+        credited = any((v.get("confidence") or {}).get("status") in ("Grounded", "Partial") for v in verified)
+        evaluation["hallucination_test"] = not credited and not evaluation["error"]
+        evaluation["hallucination_no_entities"] = len(verified) == 0 and not evaluation["error"]
 
     return evaluation
 
@@ -132,6 +136,7 @@ def print_summary(results):
     # Hallucination trap performance
     trap_cases = [r for r in results if "hallucination_test" in r]
     traps_passed = sum(1 for r in trap_cases if r["hallucination_test"])
+    traps_no_entities = sum(1 for r in trap_cases if r.get("hallucination_no_entities"))
 
     print("=" * 50)
     print("BENCHMARK RESULTS")
@@ -152,7 +157,8 @@ def print_summary(results):
         print(f"Not verifiable: {total_not_verifiable}/{total_entities}")
 
     if trap_cases:
-        print(f"Hallucination traps passed: {traps_passed}/{len(trap_cases)}")
+        print(f"Hallucination traps passed (no entity Grounded or Partial): {traps_passed}/{len(trap_cases)}")
+        print(f"Hallucination traps with no entity extracted: {traps_no_entities}/{len(trap_cases)}")
 
     print()
 
