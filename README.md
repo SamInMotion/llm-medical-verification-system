@@ -133,6 +133,12 @@ This is a research demo, not a clinical decision tool. It is not a general hallu
 - The evaluation set is small (22 annotated cases: 7 standard, 6 Norwegian, 3 non-medical or invented, 2 wrong-code, 2 rare and 2 ambiguous). Norwegian text support is functional but less tested than English.
 - Results depend on Claude API availability. The confidence score reflects verification evidence, not diagnostic correctness.
 
+## License
+
+The code is released under the MIT License (see `LICENSE`).
+
+Third-party material is not covered by that license. ICD-10-CM data is published by CMS and NCHS and keeps its own terms. SNOMED CT is a registered trademark of SNOMED International, and use of SNOMED CT is subject to SNOMED International's license terms. The embedded dictionary holds 20 concept identifiers and terms for demonstration only.
+
 ## Background
 
 Built by Samuel Okoe-Mensah. The ontology verification approach extends work from my Master's thesis (Linguistics, Computational Track) at the University of Bergen on ontology-enriched machine learning for medical text classification. That work used the Neurological Examination Ontology (NEO, a 1,611-concept ontology derived from the SNOMED-CT hierarchy) and found that structured knowledge changed which features the classifier relied on, even when it did not improve overall accuracy.
